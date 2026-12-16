@@ -200,3 +200,12 @@ Comprehensive code audit conducted by Senior Software Engineer and Code Auditor.
 - **Tests actually run:** `pytest tests -q` → **87 passed** (2026-11-14).
 - **Not verified:** no live forward was executed against Telegram.
 - **Next action:** none; redeploy to pick up the new `restrict_bot.py`.
+
+## Tamiltv promo link cleanup (2026-12-17)
+
+- **Branch / commit:** `main` @ `b276b7c`
+- **Files touched:** `restrict_bot.py`, `tests/test_forwarder_engine.py`, `PROJECT_MEMORY.md`
+- **Work done:** added `strip_tamiltv_promo()` to remove only `@Tamiltvtoonsofficial`, its `t.me`/`telegram.me` URL and HTML/Markdown anchor; wired before the white-label guard in `smart_caption()` and into `prepare_caption_fallback()`. Other caption lines, links and branding are preserved.
+- **Tests actually run:** `pytest tests/test_forwarder_engine.py -q --tb=line` → **88 passed** (2026-12-17).
+- **Not verified:** no live Telegram forward was executed.
+- **Next action:** redeploy and confirm a live caption no longer contains the link.
