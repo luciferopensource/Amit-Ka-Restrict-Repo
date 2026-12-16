@@ -1832,6 +1832,52 @@ WATERMARK_CLEAN_REGEX = re.compile(
     r"(?i)(?:[@#]?\b(?:hdhub4u|hub4u|hdhub|hdhu)\b(?:[._-]?(?:com|org|net|in|top)\b)?|[\[\({][^\]\)}]*?(?:hdhub4u|hub4u|hdhub|hdhu)[^\]\)}]*?[\]\)}])"
 )
 
+# Targeted promotion cleanup: only @Tamiltvtoonsofficial and its links.
+TAMILTV_PROMO_REGEX = re.compile(
+    r"(?i)(?:https?://)?(?:www\.)?(?:t\.me|telegram\.me|telegram\.dog)/(?:s/)?tamiltvtoonsofficial(?:[/?][^\s<\"']*)?"
+    r"|(?<![A-Za-z0-9_])@?tamiltvtoonsofficial(?![A-Za-z0-9_])"
+)
+TAMILTV_ANCHOR_REGEX = re.compile(
+    r"""(?is)<a\b[^>]*href\s*=\s*["'][^"']*tamiltvtoonsofficial[^"']*["'][^>]*>.*?</a>"""
+)
+TAMILTV_MD_LINK_REGEX = re.compile(
+    r"(?i)\[[^\]]*\]\((?:https?://)?(?:www\.)?(?:t\.me|telegram\.me|telegram\.dog)/(?:s/)?tamiltvtoonsofficial[^)]*\)"
+)
+TAMILTV_PROMO_LEADIN_REGEX = re.compile(
+    r"(?i)^\s*(?:[📢🔗👉✨⚜️🔥⚡📌🏷️🔔✅➡️\-–—|•·:：\s]*(?:join|subscribe|follow|channel|channels|group|groups|telegram|updates?|backup|link|links|click|here|now|official|powered\s*by|uploaded\s*by|shared\s*by|credits?|our|the|this|all|my|free|fast|more|downloads?|database|access|movies?|series|us|on|to|at|for)\s*[:：\-–—|•·]?\s*)+$"
+)
+
+
+def strip_tamiltv_promo(text: str) -> str:
+    """Remove only the @Tamiltvtoonsofficial link/username; keep other lines untouched."""
+    if not text or "tamiltvtoonsofficial" not in text.lower():
+        return text
+    cleaned_lines = []
+    changed = False
+    for original in text.splitlines():
+        if "tamiltvtoonsofficial" not in original.lower():
+            cleaned_lines.append(original)
+            continue
+        changed = True
+        line = TAMILTV_ANCHOR_REGEX.sub("", original)
+        line = TAMILTV_MD_LINK_REGEX.sub("", line)
+        line = TAMILTV_PROMO_REGEX.sub("", line)
+        line = re.sub(r'<(?P<tag>b|i|u|s|code)\b[^>]*>\s*</(?P=tag)>', '', line, flags=re.IGNORECASE)
+        line = re.sub(r'[ \t]{2,}', ' ', line)
+        line = re.sub(r'\s+([,.;:!?])', lambda m: m.group(1), line)
+        line = re.sub(r'(?:\s*[|•·\-–—]\s*){2,}', ' ', line)
+        line = re.sub(r'^[\s\-–—|•·:;,]+', '', line)
+        line = re.sub(r'[\s\-–—|•·:;,]+$', '', line)
+        plain = re.sub(r'<[^>]+>', '', line).strip()
+        if not plain or TAMILTV_PROMO_LEADIN_REGEX.match(plain):
+            continue
+        cleaned_lines.append(line)
+    result = chr(10).join(cleaned_lines)
+    if changed:
+        result = re.sub(r'[\r\n]{3,}', chr(10) + chr(10), result)
+    return result.strip() if changed else text
+
+
 def clean_promotional_watermarks(text: str) -> str:
     """
     Cleans target promotional watermarks (HDHub4u, Hub4u, HDHub, HDHu) and
@@ -2277,6 +2323,7 @@ def append_media_footer(caption: str, file_size_bytes: int = 0) -> str:
     return f"{caption}{footer}"
 
 def prepare_caption_fallback(caption: str, file_size_bytes: int = 0) -> str:
+    caption = strip_tamiltv_promo(caption)
     caption = strip_whitelabel_references(caption)
     caption = strip_existing_media_footers(caption)
     plain = re.sub(r'<[^>]+>', '', caption).strip()
@@ -2372,6 +2419,7 @@ def flatten_cloud_filename(text_html: str) -> str:
 
 def smart_caption(text_html, file_size_bytes=0):
     if not text_html: return ""
+    text_html = strip_tamiltv_promo(text_html)
 
     # 0. White-label guard: never carry personal channel references into captions
     text_html = strip_whitelabel_references(text_html)
